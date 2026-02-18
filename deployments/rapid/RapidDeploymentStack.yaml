@@ -20,6 +20,12 @@ Metadata:
           - RepoUrl
           - Branch
           - GitTag
+      - Label:
+          default: "AI Model Settings"
+        Parameters:
+          - BedrockRegion
+          - DocumentProcessingModelId
+          - ImageReviewModelId
 
 Parameters:
   NotificationEmailAddress:
@@ -91,6 +97,45 @@ Parameters:
     Type: String
     Default: ""
     Description: 'Git tag name to deploy (takes priority over branch if specified)'
+
+  BedrockRegion:
+    Type: String
+    Default: "us-west-2"
+    Description: 'AWS region for Amazon Bedrock API calls'
+    AllowedValues:
+      - "us-west-2"
+      - "us-east-1"
+      - "ap-northeast-1"
+      - "eu-central-1"
+      - "eu-west-1"
+
+  DocumentProcessingModelId:
+    Type: String
+    Default: "global.anthropic.claude-sonnet-4-6"
+    Description: >-
+      Bedrock model ID for document processing and checklist extraction.
+      The default (global.) works in any BedrockRegion. For data residency,
+      use regional prefixes matching your BedrockRegion
+      (e.g., jp. for ap-northeast-1, eu. for eu-central-1, us. for us-east-1/us-west-2).
+      Examples: global.anthropic.claude-sonnet-4-6,
+      jp.anthropic.claude-sonnet-4-6,
+      global.anthropic.claude-sonnet-4-5-20250929-v1:0,
+      us.amazon.nova-premier-v1:0.
+      See: https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html
+
+  ImageReviewModelId:
+    Type: String
+    Default: "global.anthropic.claude-sonnet-4-6"
+    Description: >-
+      Bedrock model ID for image review.
+      The default (global.) works in any BedrockRegion. For data residency,
+      use regional prefixes matching your BedrockRegion
+      (e.g., jp. for ap-northeast-1, eu. for eu-central-1, us. for us-east-1/us-west-2).
+      Examples: global.anthropic.claude-sonnet-4-6,
+      jp.anthropic.claude-sonnet-4-6,
+      global.anthropic.claude-sonnet-4-5-20250929-v1:0,
+      us.amazon.nova-premier-v1:0.
+      See: https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html
 
 Resources:
 
@@ -190,6 +235,12 @@ Resources:
             Value: !Ref Branch
           - Name: GIT_TAG
             Value: !Ref GitTag
+          - Name: BEDROCK_REGION
+            Value: !Ref BedrockRegion
+          - Name: DOCUMENT_PROCESSING_MODEL_ID
+            Value: !Ref DocumentProcessingModelId
+          - Name: IMAGE_REVIEW_MODEL_ID
+            Value: !Ref ImageReviewModelId
           - Name: SNSTopicArn
             Value: !Ref DeploymentNotificationTopic
       Source:
@@ -258,6 +309,17 @@ Resources:
                   
                   // MCP settings
                   params.mcpAdmin = process.env.MCP_ADMIN === 'true';
+
+                  // Bedrock model settings
+                  if (process.env.BEDROCK_REGION) {
+                    params.bedrockRegion = process.env.BEDROCK_REGION;
+                  }
+                  if (process.env.DOCUMENT_PROCESSING_MODEL_ID) {
+                    params.documentProcessingModelId = process.env.DOCUMENT_PROCESSING_MODEL_ID;
+                  }
+                  if (process.env.IMAGE_REVIEW_MODEL_ID) {
+                    params.imageReviewModelId = process.env.IMAGE_REVIEW_MODEL_ID;
+                  }
                   
                   // Generate TypeScript file content
                   const tsContent = `/**
@@ -329,15 +391,18 @@ Resources:
                   API URL: ${API_URL}
 
                   Important Next Steps:
-                  1. Please enable model access on Amazon Bedrock at us-west-2 region:
-                     - Anthropic Claude 3.7 Sonnet
-                     - Amazon Nova Premier
-                     https://${AWS_ACCOUNT_ID}.us-west-2.console.aws.amazon.com/bedrock/home?region=us-west-2#/modelaccess
+                  1. Please enable model access on Amazon Bedrock at ${BEDROCK_REGION} region:
+                     - Document Processing Model: ${DOCUMENT_PROCESSING_MODEL_ID}
+                     - Image Review Model: ${IMAGE_REVIEW_MODEL_ID}
+                     https://${AWS_ACCOUNT_ID}.${BEDROCK_REGION}.console.aws.amazon.com/bedrock/home?region=${BEDROCK_REGION}#/modelaccess
                   
                   2. Create a user in the Cognito User Pool to access the application (if self-signup disabled):
                      ${USER_CREATION_URL}
 
                   Configuration:
+                  Bedrock Region: ${BEDROCK_REGION}
+                  Document Processing Model: ${DOCUMENT_PROCESSING_MODEL_ID}
+                  Image Review Model: ${IMAGE_REVIEW_MODEL_ID}
                   Auto Migration: ${AUTO_MIGRATE}
                   Self-Signup Enabled: ${COGNITO_SELF_SIGNUP_ENABLED}
                   MCP Admin: ${MCP_ADMIN}
